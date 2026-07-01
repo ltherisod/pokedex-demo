@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clima</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0a0a0f, #1a1a2e);
+    padding: 20px;
+  }
+
+  .card {
+    background: #16162a;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+    border-radius: 20px;
+    padding: 48px 40px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    animation: fadeIn 0.8s ease forwards;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  h1 {
+    font-size: 1.9rem;
+    font-weight: 600;
+    color: #d97757;
+    margin-bottom: 16px;
+  }
+
+  .temp {
+    font-size: 80px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1;
+  }
+
+  .icon {
+    font-size: 64px;
+    margin: 20px 0 12px;
+  }
+
+  .details {
+    font-size: 0.9rem;
+    color: #9a9ab0;
+    font-weight: 400;
+  }
+
+  .divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 28px 0;
+  }
+
+  .outfit-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #d97757;
+    margin-bottom: 12px;
+  }
+
+  .outfit-text {
+    font-size: 0.95rem;
+    color: #c4c4d6;
+    font-weight: 400;
+    line-height: 1.5;
+    min-height: 1.4em;
+  }
+
+  /* ---------- MEJORA 5: transiciones suaves ----------
+     Clases utilitarias para hacer fade-in / fade-out.
+     Aplicamos una transición de opacidad, y con .is-hidden
+     bajamos la opacidad a 0 para que el elemento se desvanezca. */
+  .fade { transition: opacity 0.4s ease; }
+  .is-hidden { opacity: 0; }
+  /* Cuando un dato "recién llega", le damos una animación de entrada */
+  .fade-in { animation: dataIn 0.5s ease forwards; }
+  @keyframes dataIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---------- MEJORA 1: skeleton del clima ----------
+     Rectángulos grises con un gradiente que se desplaza (shimmer)
+     para dar sensación de carga. El fondo es más ancho que el
+     elemento y lo movemos con background-position. */
+  .skeleton {
+    display: inline-block;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #24243e 25%, #34345a 50%, #24243e 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.3s infinite linear;
+    color: transparent; /* oculta cualquier texto que tenga adentro */
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to   { background-position: -200% 0; }
+  }
+  /* Tamaños de cada rectángulo del skeleton */
+  .sk-temp { width: 130px; height: 74px; }
+  .sk-icon { width: 64px; height: 64px; border-radius: 50%; }
+  .sk-details { width: 220px; height: 16px; max-width: 100%; }
+
+  /* ---------- MEJORA 2: puntos animados de la IA ----------
+     Tres puntitos que rebotan con un pequeño desfase entre ellos. */
+  .dots { display: inline-flex; gap: 6px; align-items: center; }
+  .dots span {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #d97757;
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+    40%           { transform: translateY(-7px); opacity: 1; }
+  }
+
+  /* ---------- MEJORA 3: estado de error del clima ---------- */
+  .error-icon { font-size: 56px; margin-bottom: 16px; }
+  .retry-btn {
+    margin-top: 20px;
+    padding: 10px 22px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #fff;
+    background: #d97757;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.1s ease;
+  }
+  .retry-btn:hover { background: #c4623f; }
+  .retry-btn:active { transform: scale(0.96); }
+
+  /* Aviso sutil (fallback de ubicación) debajo de los datos */
+  .notice {
+    font-size: 0.78rem;
+    color: #6b6b85;
+    margin-top: 18px;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 420px) {
+    .card { padding: 36px 28px; }
+    .temp { font-size: 64px; }
+    .icon { font-size: 52px; }
+  }
+</style>
+</head>
+<body>
+  <!-- La card completa; su contenido se reconstruye según el estado -->
+  <div class="card" id="card">
+    <!-- Vista normal del clima (arranca oculta con skeleton adentro) -->
+    <div id="weatherView">
+      <h1 id="city">Buenos Aires</h1>
+      <!-- Cada dato arranca como un skeleton; el JS lo reemplaza al llegar -->
+      <div class="temp"><span class="skeleton sk-temp">00°</span></div>
+      <div class="icon"><span class="skeleton sk-icon"></span></div>
+      <div class="details"><span class="skeleton sk-details">cargando</span></div>
+      <div class="divider"></div>
+      <div class="outfit-title">Outfit del día</div>
+      <div class="outfit-text" id="outfit">
+        <!-- Puntos animados mientras espera la IA -->
+        <span class="dots"><span></span><span></span><span></span></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Coordenadas de fallback (Buenos Aires) por si no hay geolocalización.
+    const FALLBACK = { lat: -34.6, lon: -58.4 };
+
+    // Construye la URL de Open-Meteo para unas coordenadas dadas.
+    function weatherURL(lat, lon) {
+      return "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+        "&longitude=" + lon +
+        "&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m";
+    }
+
+    // Referencia a la card entera (la usamos para reconstruir la vista de error)
+    const cardEl = document.getElementById("card");
+
+    // Guardamos el HTML original de la vista del clima para poder restaurarlo
+    // si el usuario pulsa "Reintentar" después de un error.
+    const weatherViewHTML = cardEl.innerHTML;
+
+    // Guardamos el nombre de la ciudad para reusarlo en el prompt de la IA.
+    let cityName = "tu zona";
+
+    // Convierte el weather_code de la API en un emoji.
+    function codeToEmoji(code) {
+      if (code <= 1) return "☀️";                    // 0-1: despejado
+      if (code <= 3) return "🌤️";                    // 2-3: parcialmente nublado
+      if (code >= 45 && code <= 48) return "☁️";     // 45-48: nublado / niebla
+      if (code >= 51 && code <= 67) return "🌧️";     // 51-67: lluvia
+      if (code >= 71 && code <= 77) return "❄️";     // 71-77: nieve
+      if (code >= 80 && code <= 82) return "🌦️";     // 80-82: chubascos
+      if (code >= 95 && code <= 99) return "⛈️";     // 95-99: tormenta
+      return "🌡️";                                   // fallback
+    }
+
+    // ---------- PASO 1 y 2: detectar la ubicación del usuario ----------
+    // Punto de entrada de la app. Pide la ubicación al navegador y, según
+    // el resultado, arranca el clima con las coordenadas reales o el fallback.
+    function init() {
+      // Mientras pedimos permiso, avisamos en el título de la card.
+      document.getElementById("city").textContent = "Detectando tu ubicación...";
+
+      // Si el navegador no soporta geolocalización, usamos el fallback.
+      if (!navigator.geolocation) {
+        loadWeather(FALLBACK.lat, FALLBACK.lon, true);
+        return;
+      }
+
+      // Pedimos la posición. getCurrentPosition recibe dos callbacks:
+      // uno de éxito (el usuario aceptó) y uno de error (rechazó / falló).
+      navigator.geolocation.getCurrentPosition(
+        // Éxito: usamos las coordenadas reales, sin mostrar el aviso de fallback.
+        (pos) => loadWeather(pos.coords.latitude, pos.coords.longitude, false),
+        // Error o rechazo: caemos a Buenos Aires y mostramos el aviso sutil.
+        (err) => {
+          console.warn("Geolocalización no disponible:", err.message);
+          loadWeather(FALLBACK.lat, FALLBACK.lon, true);
+        },
+        // Opciones: timeout para no esperar indefinidamente el permiso.
+        { timeout: 10000 }
+      );
+    }
+
+    // Función principal del clima. Recibe las coordenadas a consultar y un
+    // flag que indica si estamos usando el fallback (para mostrar el aviso).
+    async function loadWeather(lat, lon, isFallback) {
+      // Restauramos la vista con skeletons (por si venimos de un reintento)
+      cardEl.innerHTML = weatherViewHTML;
+
+      // En paralelo, resolvemos el nombre real de la ciudad (no bloquea el clima).
+      updateCityName(lat, lon, isFallback);
+
+      try {
+        // Pedimos los datos del clima para estas coordenadas.
+        const response = await fetch(weatherURL(lat, lon), { signal: AbortSignal.timeout(15000) });
+
+        // fetch no lanza error por status HTTP malo, así que lo chequeamos
+        if (!response.ok) throw new Error("HTTP " + response.status);
+
+        const data = await response.json();
+        const c = data.current;
+
+        // Referencias a los contenedores (ya existen dentro de la card)
+        const tempEl = cardEl.querySelector(".temp");
+        const iconEl = cardEl.querySelector(".icon");
+        const detailsEl = cardEl.querySelector(".details");
+
+        // Reemplazamos cada skeleton por el dato real con fade-in.
+        tempEl.innerHTML = '<span class="fade-in">' + Math.round(c.temperature_2m) + '°</span>';
+        iconEl.innerHTML = '<span class="fade-in">' + codeToEmoji(c.weather_code) + '</span>';
+        detailsEl.innerHTML = '<span class="fade-in">Viento: ' + Math.round(c.wind_speed_10m) +
+          ' km/h · Humedad: ' + c.relative_humidity_2m + '%</span>';
+
+        // Si estamos con el fallback, agregamos el aviso sutil bajo los datos.
+        if (isFallback) {
+          const notice = document.createElement("div");
+          notice.className = "notice fade-in";
+          notice.textContent = "Mostrando clima de Buenos Aires (activá la ubicación para ver el tuyo)";
+          detailsEl.insertAdjacentElement("afterend", notice);
+        }
+
+        // Con los datos listos, pedimos la recomendación de outfit a la IA.
+        loadOutfit(Math.round(c.temperature_2m), Math.round(c.wind_speed_10m), c.relative_humidity_2m);
+
+      } catch (error) {
+        // Si falla el clima, mostramos la card de error con botón Reintentar.
+        console.error("Error al cargar el clima:", error);
+        showWeatherError(lat, lon, isFallback);
+      }
+    }
+
+    // ---------- PASO 3: reverse geocoding con Nominatim ----------
+    // Convierte lat/lon en el nombre de la ciudad y lo pone en el título.
+    async function updateCityName(lat, lon, isFallback) {
+      // Si es fallback, ya sabemos que es Buenos Aires: lo ponemos directo.
+      if (isFallback) {
+        cityName = "Buenos Aires";
+        document.getElementById("city").textContent = cityName;
+        return;
+      }
+      try {
+        const url = "https://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lon;
+        const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        // La ciudad puede venir en distintos campos según el lugar.
+        const a = data.address || {};
+        cityName = a.city || a.town || a.village || "tu zona";
+        document.getElementById("city").textContent = cityName;
+      } catch (error) {
+        // Si el geocoding falla, dejamos un texto genérico; no rompe la app.
+        console.warn("No se pudo resolver la ciudad:", error);
+        cityName = "tu zona";
+        document.getElementById("city").textContent = cityName;
+      }
+    }
+
+    // Construye la vista de error del clima dentro de la card.
+    // Recibe las coordenadas para que el botón Reintentar use las mismas.
+    function showWeatherError(lat, lon, isFallback) {
+      cardEl.innerHTML =
+        '<div class="error-icon">⚠️</div>' +
+        '<div class="details">No pudimos cargar el clima. Revisá tu conexión.</div>' +
+        '<button class="retry-btn" id="retry">Reintentar</button>';
+      // Al pulsar, reintentamos con las mismas coordenadas ya detectadas.
+      document.getElementById("retry").addEventListener("click", () => loadWeather(lat, lon, isFallback));
+    }
+
+    // Pide la recomendación de outfit a Pollinations (IA).
+    async function loadOutfit(temp, viento, humedad) {
+      // El outfitEl ahora vive dentro de la card recién restaurada
+      const outfitEl = document.getElementById("outfit");
+
+      try {
+        // MEJORA 4: cortamos la llamada si tarda más de 15 segundos.
+        // Así la IA nunca deja la app colgada; el clima ya se mostró aparte.
+        const response = await fetch("https://text.pollinations.ai/openai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({
+            model: "openai",
+            messages: [
+              {
+                role: "system",
+                content: "Sos un asesor de moda argentino, casual y divertido. Recomendás outfits en 2 frases cortas según el clima."
+              },
+              {
+                role: "user",
+                content: `Hoy en ${cityName} hay ${temp}°C, viento ${viento} km/h y humedad ${humedad}%. ¿Qué me pongo?`
+              }
+            ]
+          })
+        });
+
+        if (!response.ok) throw new Error("HTTP " + response.status);
+
+        const data = await response.json();
+        const recomendacion = data.choices[0].message.content.trim();
+
+        // MEJORA 5: fade-out de los puntitos y fade-in del texto real.
+        outfitEl.classList.add("fade", "is-hidden");
+        setTimeout(() => {
+          outfitEl.textContent = recomendacion;
+          outfitEl.classList.remove("is-hidden"); // reaparece con transición
+        }, 300);
+
+      } catch (error) {
+        // MEJORA 4: si Pollinations falla o expira, mostramos un mensaje
+        // amable. El clima sigue visible: la app no se rompe.
+        console.error("Error al generar el outfit:", error);
+        outfitEl.classList.add("fade", "is-hidden");
+        setTimeout(() => {
+          outfitEl.textContent = "No pudimos generar la recomendación esta vez. Intentá recargar la página.";
+          outfitEl.classList.remove("is-hidden");
+        }, 300);
+      }
+    }
+
+    // Arrancamos apenas carga la página: primero detectamos la ubicación.
+    init();
+  </script>
+</body>
+</html>
